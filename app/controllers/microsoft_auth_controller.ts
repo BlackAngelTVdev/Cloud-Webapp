@@ -88,11 +88,11 @@ export default class MicrosoftAuthController {
         typeof codeVerifier === 'string' ? codeVerifier : undefined
       )
       claims = (result?.idTokenClaims ?? {}) as MicrosoftClaims
-    } catch (error) {
+    } catch (authError) {
       // On journalise le code AADSTS et le message, jamais les jetons.
-      const errorCode = this.microsoftErrorCode(error)
+      const errorCode = this.microsoftErrorCode(authError)
       logger.error(
-        { errorCode, errorMessage: this.microsoftErrorMessage(error) },
+        { errorCode, errorMessage: this.microsoftErrorMessage(authError) },
         'Échange du code Microsoft en échec'
       )
       session.flash({
