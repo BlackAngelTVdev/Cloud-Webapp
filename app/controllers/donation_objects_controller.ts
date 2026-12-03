@@ -4,7 +4,6 @@ import {
   createDonationObjectValidator,
   updateDonationObjectValidator,
 } from '#validators/donation_object'
-import app from '@adonisjs/core/services/app'
 import { cuid } from '@adonisjs/core/helpers'
 import sharp from 'sharp'
 import fs from 'node:fs/promises'
@@ -13,6 +12,7 @@ import { DateTime } from 'luxon'
 import DonationPolicy from '#policies/donation_policy'
 import { sendWithPool } from '#services/mail_pool'
 import { purgeSoftDeletedObjects } from '#services/objects_retention_service'
+import { itemPath } from '#services/uploads'
 import env from '#start/env'
 
 export default class DonationObjectsController {
@@ -92,7 +92,7 @@ async create({ view, auth }: HttpContext) {
     let fileName: string | null = null
     if (payload.image && payload.image.tmpPath) {
       fileName = `${cuid()}.webp`
-      const uploadPath = app.makePath('public/uploads/items', fileName)
+      const uploadPath = itemPath(fileName)
       await sharp(payload.image.tmpPath)
         .resize(1200, 1200, { fit: 'inside', withoutEnlargement: true })
         .webp({ quality: 75 })
@@ -250,12 +250,12 @@ async create({ view, auth }: HttpContext) {
       // Supprimer l'ancienne image si elle existe
       if (object.imagePath) {
         try {
-          await fs.unlink(app.makePath('public/uploads/items', object.imagePath))
+          await fs.unlink(itemPath(object.imagePath))
         } catch (e) {}
       }
       // Enregistrer la nouvelle image
       const fileName = `${cuid()}.webp`
-      const uploadPath = app.makePath('public/uploads/items', fileName)
+      const uploadPath = itemPath(fileName)
       await sharp(payload.image.tmpPath)
         .resize(1200, 1200, { fit: 'inside', withoutEnlargement: true })
         .webp({ quality: 75 })

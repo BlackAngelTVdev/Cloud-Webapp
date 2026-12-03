@@ -5,12 +5,12 @@ import {
   createDonationObjectValidator,
   updateDonationObjectValidator,
 } from '#validators/donation_object'
-import app from '@adonisjs/core/services/app'
 import { cuid } from '@adonisjs/core/helpers'
 import sharp from 'sharp'
 import { DateTime } from 'luxon'
 import CherchePolicy from '#policies/cherche_policy'
 import { purgeSoftDeletedObjects } from '#services/objects_retention_service'
+import { itemPath } from '#services/uploads'
 import { sendWithPool } from '#services/mail_pool'
 import env from '#start/env'
 
@@ -77,7 +77,7 @@ async create({ view, auth }: HttpContext) {
     let fileName: string | null = null
     if (payload.image && payload.image.tmpPath) {
       fileName = `${cuid()}.webp`
-      const uploadPath = app.makePath('public/uploads/items', fileName)
+      const uploadPath = itemPath(fileName)
       await sharp(payload.image.tmpPath)
         .resize(1200, 1200, { fit: 'inside', withoutEnlargement: true })
         .webp({ quality: 75 })
@@ -151,7 +151,7 @@ async create({ view, auth }: HttpContext) {
 
     if (payload.image) {
       const fileName = `${cuid()}.webp`
-      const uploadPath = app.makePath('public/uploads/items', fileName)
+      const uploadPath = itemPath(fileName)
 
       if (payload.image.tmpPath) {
         await sharp(payload.image.tmpPath)
