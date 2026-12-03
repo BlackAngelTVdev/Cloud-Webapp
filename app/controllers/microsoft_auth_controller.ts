@@ -5,10 +5,12 @@ import env from '#start/env'
 import User from '#models/user'
 import {
   MICROSOFT_CALLBACK_PATH,
+  MICROSOFT_PKCE_SESSION_KEY,
   MICROSOFT_STATE_SESSION_KEY,
   acquireTokenByCode,
   buildAuthorizationUrl,
   buildLogoutUrl,
+  createPkceCodes,
   createState,
   isMicrosoftAuthConfigured,
   isValidState,
@@ -30,9 +32,15 @@ export default class MicrosoftAuthController {
     }
 
     const state = createState()
+    const { verifier, challenge } = createPkceCodes()
     session.put(MICROSOFT_STATE_SESSION_KEY, state)
+    session.put(MICROSOFT_PKCE_SESSION_KEY, verifier)
 
-    const authorizationUrl = await buildAuthorizationUrl(this.redirectUri(request), state)
+    const authorizationUrl = await buildAuthorizationUrl(
+      this.redirectUri(request),
+      state,
+      challenge
+    )
     return response.redirect(authorizationUrl)
   }
 
@@ -45,6 +53,8 @@ export default class MicrosoftAuthController {
 
     const expectedState = session.get(MICROSOFT_STATE_SESSION_KEY)
     session.forget(MICROSOFT_STATE_SESSION_KEY)
+    const codeVerifier = session.get(MICROSOFT_PKCE_SESSION_KEY)
+    session.forget(MICROSOFT_PKCE_SESSION_KEY)
 
     if (error) {
       session.flash({ error: errorDescription || `Connexion Microsoft refusée (${error})` })
@@ -71,7 +81,11 @@ export default class MicrosoftAuthController {
 
     let claims: MicrosoftClaims
     try {
-      const result = await acquireTokenByCode(this.redirectUri(request), code)
+      const result = await acquireTokenByCode(
+        this.redirectUri(request),
+        code,
+        typeof codeVerifier === 'string' ? codeVerifier : undefined
+      )
       claims = (result?.idTokenClaims ?? {}) as MicrosoftClaims
     } catch {
       session.flash({ error: 'La connexion Microsoft a échoué. Merci de réessayer.' })

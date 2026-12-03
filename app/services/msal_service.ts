@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { ConfidentialClientApplication, LogLevel } from '@azure/msal-node'
 import env from '#start/env'
 
@@ -13,6 +13,7 @@ import env from '#start/env'
 export const MICROSOFT_SCOPES = ['openid', 'profile', 'email']
 export const MICROSOFT_CALLBACK_PATH = '/auth/microsoft/callback'
 export const MICROSOFT_STATE_SESSION_KEY = 'microsoft_auth_state'
+export const MICROSOFT_PKCE_SESSION_KEY = 'microsoft_auth_pkce'
 
 let msalClient: ConfidentialClientApplication | null = null
 
@@ -76,13 +77,31 @@ export function isValidState(expected: unknown, received: unknown): boolean {
 }
 
 /**
+ * Paire PKCE (RFC 7636) : `verifier` reste en session, `challenge` part dans
+ * l'URL d'autorisation. Indispensable dès que l'URL de retour est déclarée
+ * en "Single-page application" dans Entra ID, sinon Microsoft refuse
+ * l'échange du code côté serveur (AADSTS9002325).
+ */
+export function createPkceCodes() {
+  const verifier = randomBytes(32).toString('base64url')
+  const challenge = createHash('sha256').update(verifier).digest('base64url')
+  return { verifier, challenge }
+}
+
+/**
  * PHASE 1 : URL de redirection vers la page de connexion Microsoft.
  */
-export async function buildAuthorizationUrl(redirectUri: string, state: string): Promise<string> {
+export async function buildAuthorizationUrl(
+  redirectUri: string,
+  state: string,
+  codeChallenge: string
+): Promise<string> {
   return getMsalClient().getAuthCodeUrl({
     scopes: MICROSOFT_SCOPES,
     redirectUri,
     state,
+    codeChallenge,
+    codeChallengeMethod: 'S256',
     prompt: 'select_account',
   })
 }
@@ -90,11 +109,12 @@ export async function buildAuthorizationUrl(redirectUri: string, state: string):
 /**
  * PHASE 2 : échange du code d'autorisation contre des tokens (id_token + access_token).
  */
-export async function acquireTokenByCode(redirectUri: string, code: string) {
+export async function acquireTokenByCode(redirectUri: string, code: string, codeVerifier?: string) {
   return getMsalClient().acquireTokenByCode({
     scopes: MICROSOFT_SCOPES,
     redirectUri,
     code,
+    codeVerifier,
   })
 }
 
