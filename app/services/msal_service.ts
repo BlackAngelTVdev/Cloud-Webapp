@@ -1,5 +1,12 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
-import { ConfidentialClientApplication, LogLevel, PublicClientApplication } from '@azure/msal-node'
+import {
+  ConfidentialClientApplication,
+  LogLevel,
+  PublicClientApplication,
+  type INetworkModule,
+  type NetworkRequestOptions,
+  type NetworkResponse,
+} from '@azure/msal-node'
 import env from '#start/env'
 
 /**
@@ -16,7 +23,7 @@ export const MICROSOFT_STATE_SESSION_KEY = 'microsoft_auth_state'
 export const MICROSOFT_PKCE_SESSION_KEY = 'microsoft_auth_pkce'
 
 let msalClient: ConfidentialClientApplication | null = null
-let msalPublicClient: PublicClientApplication | null = null
+const msalPublicClients = new Map<string, PublicClientApplication>()
 
 /**
  * Indique si les trois variables indispensables à MSAL sont présentes.
@@ -61,11 +68,50 @@ export function getMsalClient(): ConfidentialClientApplication {
 }
 
 /**
- * Variante "client public" (sans secret), utilisée en repli quand Entra ID
- * considère l'URL de retour comme celle d'une application monopage et refuse
- * l'échange côté serveur avec secret (AADSTS9002325 / AADSTS700025).
+ * Client HTTP de MSAL qui ajoute l'en-tête `Origin` à chaque requête.
+ *
+ * Entra ID refuse de rembourser un code émis pour un client de type
+ * "application monopage" sans cet en-tête (AADSTS9002327) ; en sa présence le
+ * secret est interdit, d'où le client public + PKCE.
  */
-function getPublicClient(): PublicClientApplication {
+function buildOriginNetworkClient(origin: string): INetworkModule {
+  async function request<T>(
+    url: string,
+    options: NetworkRequestOptions | undefined,
+    method: 'GET' | 'POST'
+  ): Promise<NetworkResponse<T>> {
+    const response = await fetch(url, {
+      method,
+      headers: { ...(options?.headers ?? {}), Origin: origin },
+      body: method === 'POST' ? options?.body : undefined,
+    })
+    const text = await response.text()
+    let parsed: unknown = text
+
+    try {
+      parsed = JSON.parse(text)
+    } catch {
+      // Réponse non JSON : on renvoie le texte brut.
+    }
+
+    return {
+      headers: Object.fromEntries(response.headers.entries()),
+      body: parsed as T,
+      status: response.status,
+    }
+  }
+
+  return {
+    sendGetRequestAsync: (url, options) => request(url, options, 'GET'),
+    sendPostRequestAsync: (url, options) => request(url, options, 'POST'),
+  }
+}
+
+/**
+ * Variante "client public" (sans secret), utilisée en repli quand l'URL de
+ * retour est déclarée comme application monopage dans Entra ID.
+ */
+function getPublicClient(origin: string): PublicClientApplication {
   const clientId = env.get('AZURE_CLIENT_ID')
   const tenantId = env.get('AZURE_TENANT_ID')
 
@@ -73,8 +119,10 @@ function getPublicClient(): PublicClientApplication {
     throw new Error('MSAL incomplet : AZURE_CLIENT_ID et AZURE_TENANT_ID sont requis dans le .env')
   }
 
-  if (!msalPublicClient) {
-    msalPublicClient = new PublicClientApplication({
+  let client = msalPublicClients.get(origin)
+
+  if (!client) {
+    client = new PublicClientApplication({
       auth: {
         clientId,
         authority: `https://login.microsoftonline.com/${tenantId}`,
@@ -85,11 +133,13 @@ function getPublicClient(): PublicClientApplication {
           piiLoggingEnabled: false,
           logLevel: LogLevel.Error,
         },
+        networkClient: buildOriginNetworkClient(origin),
       },
     })
+    msalPublicClients.set(origin, client)
   }
 
-  return msalPublicClient
+  return client
 }
 
 /**
@@ -158,8 +208,8 @@ export async function acquireTokenByCode(redirectUri: string, code: string, code
     }
 
     // L'URL de retour est de type "application monopage" : Entra ID attend un
-    // client public avec PKCE, sans secret. On rejoue l'échange ainsi.
-    return getPublicClient().acquireTokenByCode(request)
+    // client public avec PKCE et un en-tête Origin, sans secret.
+    return getPublicClient(new URL(redirectUri).origin).acquireTokenByCode(request)
   }
 }
 
@@ -175,7 +225,9 @@ function isPublicClientRejection(error: unknown) {
     return false
   }
 
-  return ['9002325', '700025', '7000218', 'invalid_client'].some((code) => haystack.includes(code))
+  return ['9002325', '9002327', '700025', '7000218', 'invalid_client'].some((code) =>
+    haystack.includes(code)
+  )
 }
 
 /**
