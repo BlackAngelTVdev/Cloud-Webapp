@@ -177,10 +177,15 @@ export default class MicrosoftAuthController {
   }
 
   private microsoftErrorCode(error: unknown) {
-    const details = error as { errorCode?: unknown; subError?: unknown }
+    const details = error as { errorCode?: unknown; subError?: unknown; errorMessage?: unknown }
     const code = typeof details?.errorCode === 'string' ? details.errorCode : 'code inconnu'
     const subError = typeof details?.subError === 'string' ? details.subError : ''
-    return subError ? `${code}/${subError}` : code
+    const aadsts =
+      typeof details?.errorMessage === 'string'
+        ? /AADSTS\d+/.exec(details.errorMessage)?.[0]
+        : undefined
+
+    return [subError ? `${code}/${subError}` : code, aadsts].filter(Boolean).join(' · ')
   }
 
   private microsoftErrorMessage(error: unknown) {
