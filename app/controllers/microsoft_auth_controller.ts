@@ -1,6 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import { randomBytes } from 'node:crypto'
 import Hash from '@adonisjs/core/services/hash'
+import logger from '@adonisjs/core/services/logger'
 import env from '#start/env'
 import User from '#models/user'
 import {
@@ -87,8 +88,16 @@ export default class MicrosoftAuthController {
         typeof codeVerifier === 'string' ? codeVerifier : undefined
       )
       claims = (result?.idTokenClaims ?? {}) as MicrosoftClaims
-    } catch {
-      session.flash({ error: 'La connexion Microsoft a échoué. Merci de réessayer.' })
+    } catch (error) {
+      // On journalise le code AADSTS et le message, jamais les jetons.
+      const errorCode = this.microsoftErrorCode(error)
+      logger.error(
+        { errorCode, errorMessage: this.microsoftErrorMessage(error) },
+        'Échange du code Microsoft en échec'
+      )
+      session.flash({
+        error: `La connexion Microsoft a échoué (${errorCode}). Merci de réessayer.`,
+      })
       return response.redirect('/choix-login')
     }
 
@@ -165,6 +174,18 @@ export default class MicrosoftAuthController {
       extainre,
       isadmin: false,
     })
+  }
+
+  private microsoftErrorCode(error: unknown) {
+    const details = error as { errorCode?: unknown; subError?: unknown }
+    const code = typeof details?.errorCode === 'string' ? details.errorCode : 'code inconnu'
+    const subError = typeof details?.subError === 'string' ? details.subError : ''
+    return subError ? `${code}/${subError}` : code
+  }
+
+  private microsoftErrorMessage(error: unknown) {
+    const message = (error as { errorMessage?: unknown })?.errorMessage
+    return typeof message === 'string' ? message.split('\r\n')[0].slice(0, 300) : ''
   }
 
   private extractEmail(claims: MicrosoftClaims) {
