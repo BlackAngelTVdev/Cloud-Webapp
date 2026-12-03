@@ -16,13 +16,6 @@ import {
 
 type MicrosoftClaims = Record<string, unknown>
 
-class StudentBlockedError extends Error {
-  constructor() {
-    super('Student account not found in database')
-    this.name = 'StudentBlockedError'
-  }
-}
-
 export default class MicrosoftAuthController {
   /**
    * PHASE 1 : redirection vers la page de connexion Microsoft.
@@ -85,20 +78,9 @@ export default class MicrosoftAuthController {
       return response.redirect('/choix-login')
     }
 
-    try {
-      const user = await this.findOrCreateUser(claims)
-      await auth.use('web').login(user)
-      return response.redirect('/home')
-    } catch (error) {
-      if (error instanceof StudentBlockedError) {
-        session.flash({
-          error:
-            'Les comptes étudiants ne sont pas autorisés à accéder à cette application. Veuillez contacter un administrateur.',
-        })
-        return response.redirect('/choix-login')
-      }
-      throw error
-    }
+    const user = await this.findOrCreateUser(claims)
+    await auth.use('web').login(user)
+    return response.redirect('/home')
   }
 
   /**
@@ -158,13 +140,7 @@ export default class MicrosoftAuthController {
       return user
     }
 
-    // 2. Blocage des étudiants sans compte existant en base
-    const isStudent = roles.some((role) => /^UUS_ETML_Students$|^SKU_STU_Standard$/.test(role))
-    if (isStudent) {
-      throw new StudentBlockedError()
-    }
-
-    // 3. Création si nouveau compte
+    // 2. Création si nouveau compte (tout compte Microsoft est accepté)
     const username = await this.makeUniqueUsername(normalizedUsername || 'microsoft_user')
     const password = await Hash.make(randomBytes(32).toString('hex'))
 
