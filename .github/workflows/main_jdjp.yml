@@ -77,16 +77,17 @@ jobs:
             echo "::warning::Secret APP_ENV_FILE absent : déploiement sans configuration (l'app démarre avec les valeurs de repli de bin/server.ts, sans base de données)."
           fi
           # tr : neutralise d'éventuels retours chariot (copier/coller Windows).
-          # DB_TYPE/DB_SQLITE_PATH sont retirés du secret puis réimposés : le
-          # conteneur tourne toujours sur SQLite, avec un fichier rangé dans
-          # /home (seul volume persistant d'App Service, wwwroot étant remplacé
-          # à chaque déploiement).
+          # DB_TYPE/DB_SQLITE_PATH/UPLOADS_PATH sont retirés du secret puis
+          # réimposés : le conteneur tourne toujours sur SQLite et stocke ses
+          # images dans /home (seul volume persistant d'App Service, wwwroot
+          # étant remplacé à chaque déploiement).
           printf '%s\n' "$ENV_CONTENT" \
             | tr -d '\r' \
-            | grep -v -E '^(NODE_ENV|PORT|HOST|DB_TYPE|DB_SQLITE_PATH)[[:space:]]*=' \
+            | grep -v -E '^(NODE_ENV|PORT|HOST|DB_TYPE|DB_SQLITE_PATH|UPLOADS_PATH)[[:space:]]*=' \
             > build/.env || true
           printf 'NODE_ENV=production\nPORT=8080\nHOST=0.0.0.0\n' >> build/.env
           printf 'DB_TYPE=sqlite\nDB_SQLITE_PATH=/home/data/jdjp.sqlite3\n' >> build/.env
+          printf 'UPLOADS_PATH=/home/data/uploads\n' >> build/.env
           # Traçabilité : version et commit réellement déployés (exposés par /version).
           {
             echo "APP_VERSION=$(node -p "require('./package.json').version")"
