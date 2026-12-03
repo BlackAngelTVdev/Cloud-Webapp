@@ -31,6 +31,9 @@ export default await Env.create(new URL('../', import.meta.url), {
   |----------------------------------------------------------
   */
   DB_TYPE: Env.schema.enum(['mysql', 'sqlite'] as const),
+  // Chemin du fichier SQLite (optionnel). Par défaut : tmp/db.sqlite3 en local,
+  // /home/data/jdjp.sqlite3 sur Azure App Service (volume persistant).
+  DB_SQLITE_PATH: Env.schema.string.optional(),
   DB_HOST: Env.schema.string({ format: 'host' }),
   DB_PORT: Env.schema.number(),
   DB_USER: Env.schema.string(),
