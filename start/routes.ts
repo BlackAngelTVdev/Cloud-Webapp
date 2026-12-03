@@ -13,8 +13,15 @@ import ChercheObjectsController from '#controllers/cherche_objects_controller'
 import MicrosoftAuthController from '#controllers/microsoft_auth_controller'
 import AdminController from '#controllers/admin_controller'
 import ContactsController from '#controllers/contacts_controller'
+import env from '#start/env'
 
 // --- Public routes ---
+// Version réellement déployée (renseignée par le workflow de déploiement).
+router.get('/version', () => ({
+  version: env.get('APP_VERSION', 'dev'),
+  commit: env.get('APP_COMMIT', 'dev'),
+  deployedAt: env.get('APP_DEPLOYED_AT', 'dev'),
+}))
 router.get('/choix-login', [AuthController, 'choixLogin']).as('choix_login')
 router.get('/login', [AuthController, 'login']).as('login')
 router.post('/login', [AuthController, 'authenticate']).as('autenticate')

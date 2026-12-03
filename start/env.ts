@@ -104,4 +104,13 @@ export default await Env.create(new URL('../', import.meta.url), {
   AZURE_POST_LOGOUT_REDIRECT_URI: Env.schema.string.optional(),
 
   OBJECTS_HARD_DELETE_AFTER_DAYS: Env.schema.string.optional(),
+
+  /*
+  |----------------------------------------------------------
+  | Informations de déploiement (injectées par le workflow)
+  |----------------------------------------------------------
+  */
+  APP_VERSION: Env.schema.string.optional(),
+  APP_COMMIT: Env.schema.string.optional(),
+  APP_DEPLOYED_AT: Env.schema.string.optional(),
 })

@@ -82,6 +82,12 @@ jobs:
             | grep -v -E '^(NODE_ENV|PORT|HOST)[[:space:]]*=' \
             > build/.env || true
           printf 'NODE_ENV=production\nPORT=8080\nHOST=0.0.0.0\n' >> build/.env
+          # Traçabilité : version et commit réellement déployés (exposés par /version).
+          {
+            echo "APP_VERSION=$(node -p "require('./package.json').version")"
+            echo "APP_COMMIT=${{ github.sha }}"
+            echo "APP_DEPLOYED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> build/.env
           grep -q '^APP_KEY=' build/.env \
             || echo "::warning::APP_KEY absent de APP_ENV_FILE : une clé aléatoire sera générée au démarrage (sessions perdues à chaque redéploiement)."
           # Le contenu n'est jamais affiché, seulement le nombre de lignes.
