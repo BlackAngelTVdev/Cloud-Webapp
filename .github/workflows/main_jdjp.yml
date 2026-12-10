@@ -10,7 +10,12 @@
 # "node bin/server.js".
 #
 # Configuration applicative : elle est fournie par le secret GitHub
-# APP_ENV_FILE, qui contient le fichier .env (APP_KEY, DB_*, AZURE_*, SMTP_*).
+# APP_ENV_FILE, qui contient le fichier .env (APP_KEY, DB_*, AZURE_*).
+#
+# Les identifiants SMTP ne sont PAS nécessaires ici : l'envoi de mail passe par
+# la Function App déployée par deploy-mailer-function.yml. Seul l'appel est
+# configuré sur l'App Service, via les secrets MAIL_FUNCTION_URL /
+# MAIL_FUNCTION_KEY injectés plus bas (SMTP_* peut être retiré de APP_ENV_FILE).
 # AdonisJS charge .env même en production (aucun garde NODE_ENV dans
 # @adonisjs/env), donc aucune App Setting n'est nécessaire, sauf :
 #   az webapp config appsettings set -g <rg> -n jdjp \
@@ -71,6 +76,8 @@ jobs:
         shell: bash
         env:
           ENV_CONTENT: ${{ secrets.APP_ENV_FILE }}
+          MAIL_FUNCTION_URL: ${{ secrets.MAIL_FUNCTION_URL }}
+          MAIL_FUNCTION_KEY: ${{ secrets.MAIL_FUNCTION_KEY }}
         run: |
           set -euo pipefail
           if [ -z "${ENV_CONTENT:-}" ]; then
@@ -83,11 +90,19 @@ jobs:
           # étant remplacé à chaque déploiement).
           printf '%s\n' "$ENV_CONTENT" \
             | tr -d '\r' \
-            | grep -v -E '^(NODE_ENV|PORT|HOST|DB_TYPE|DB_SQLITE_PATH|UPLOADS_PATH)[[:space:]]*=' \
+            | grep -v -E '^(NODE_ENV|PORT|HOST|DB_TYPE|DB_SQLITE_PATH|UPLOADS_PATH|MAIL_FUNCTION_URL|MAIL_FUNCTION_KEY)[[:space:]]*=' \
             > build/.env || true
           printf 'NODE_ENV=production\nPORT=8080\nHOST=0.0.0.0\n' >> build/.env
           printf 'DB_TYPE=sqlite\nDB_SQLITE_PATH=/home/data/jdjp.sqlite3\n' >> build/.env
           printf 'UPLOADS_PATH=/home/data/uploads\n' >> build/.env
+          # Appel du mailer serverless (Function App). Sans URL, l'app retombe
+          # sur un envoi SMTP direct qui n'est plus configuré : mails ignorés.
+          if [ -n "${MAIL_FUNCTION_URL:-}" ]; then
+            printf 'MAIL_FUNCTION_URL=%s\n' "${MAIL_FUNCTION_URL}" >> build/.env
+            printf 'MAIL_FUNCTION_KEY=%s\n' "${MAIL_FUNCTION_KEY:-}" >> build/.env
+          else
+            echo "::warning::Secret MAIL_FUNCTION_URL absent : les mails ne seront pas envoyés depuis l'App Service."
+          fi
           # Traçabilité : version et commit réellement déployés (exposés par /version).
           {
             echo "APP_VERSION=$(node -p "require('./package.json').version")"

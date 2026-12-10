@@ -10,10 +10,9 @@ import fs from 'node:fs/promises'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 import DonationPolicy from '#policies/donation_policy'
-import { sendWithPool } from '#services/mail_pool'
+import { sendMail } from '#services/mailer'
 import { purgeSoftDeletedObjects } from '#services/objects_retention_service'
 import { itemPath } from '#services/uploads'
-import env from '#start/env'
 
 export default class DonationObjectsController {
   /**
@@ -162,7 +161,7 @@ async create({ view, auth }: HttpContext) {
     return response.redirect().toPath('/account')
   }
 
-  async reserve({ params, auth, response, session, request, bouncer }: HttpContext) {
+  async reserve({ params, auth, response, session, request, view, bouncer }: HttpContext) {
     try {
       const user = auth.user!
       await user.refresh()
@@ -192,17 +191,18 @@ async create({ view, auth }: HttpContext) {
         return response.redirect().back()
       }
 
-      await sendWithPool((message) => {
-        const fromAddress = (env.get('SMTP_USERNAME') || env.get('MAIL_FROM_ADDRESS') || '').toString().trim()
-        message
-          .to(ownerEmail)
-          .from(fromAddress)
-          .subject(`Demande de réservation : ${item.name}`)
-          .htmlView('emails/reservation', {
-            item: item.toJSON(),
-            requester: user.toJSON(),
-            customMessage: userMessage,
-          })
+      // Le HTML est rendu ici (template Edge + i18n) puis envoyé à la
+      // Function App, qui se charge de l'SMTP.
+      const html = await view.render('emails/reservation', {
+        item: item.toJSON(),
+        requester: user.toJSON(),
+        customMessage: userMessage,
+      })
+
+      await sendMail({
+        to: ownerEmail,
+        subject: `Demande de réservation : ${item.name}`,
+        html,
       })
 
       session.flash('success', 'Demande envoyée ! Retrouve-la dans ton historique.')

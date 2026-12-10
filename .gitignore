@@ -28,3 +28,12 @@ yarn-error.log
 
 # Profils de publication Azure (contiennent des identifiants de déploiement)
 *.PublishSettings
+
+# Function App mailer : paramètres locaux (contiennent des secrets SMTP)
+mailer/local.settings.json
+mailer/node_modules
+
+# Sorties de mailer/azure-setup.ps1 (clé de fonction, secrets gh)
+mailer/secrets.local.ps1
+mailer/*.PublishSettings
+mailer/CREDENTIALS.local.md

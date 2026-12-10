@@ -11,8 +11,7 @@ import { DateTime } from 'luxon'
 import CherchePolicy from '#policies/cherche_policy'
 import { purgeSoftDeletedObjects } from '#services/objects_retention_service'
 import { itemPath } from '#services/uploads'
-import { sendWithPool } from '#services/mail_pool'
-import env from '#start/env'
+import { sendMail } from '#services/mailer'
 
 export default class ChercheObjectsController {
   /**
@@ -190,7 +189,7 @@ async create({ view, auth }: HttpContext) {
   /**
    * Réserve un objet (un don/un donateur pour cet objet)
    */
-  async reserve({ params, auth, response, session, request, bouncer }: HttpContext) {
+  async reserve({ params, auth, response, session, request, view, bouncer }: HttpContext) {
     try {
       const user = auth.user!
       await user.refresh()
@@ -220,18 +219,18 @@ async create({ view, auth }: HttpContext) {
         return response.redirect().back()
       }
 
-      // ENVOI DU MAIL
-      await sendWithPool((message) => {
-        const fromAddress = (env.get('SMTP_USERNAME') || env.get('MAIL_FROM_ADDRESS') || '').toString().trim()
-        message
-          .to(ownerEmail)
-          .from(fromAddress)
-          .subject(`Offre de don : ${item.name}`)
-          .htmlView('emails/reservation', {
-            item: item.toJSON(),
-            requester: user.toJSON(),
-            customMessage: userMessage,
-          })
+      // ENVOI DU MAIL : HTML rendu ici (template Edge + i18n), SMTP délégué
+      // à la Function App Azure (MAIL_FUNCTION_URL).
+      const html = await view.render('emails/reservation', {
+        item: item.toJSON(),
+        requester: user.toJSON(),
+        customMessage: userMessage,
+      })
+
+      await sendMail({
+        to: ownerEmail,
+        subject: `Offre de don : ${item.name}`,
+        html,
       })
 
       session.flash('success', 'Offre envoyée ! Retrouve-la dans ton historique.')
