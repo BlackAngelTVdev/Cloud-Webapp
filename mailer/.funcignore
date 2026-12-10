@@ -1,0 +1,6 @@
+.git*
+.vscode
+.idea
+local.settings.json
+README.md
+*.md

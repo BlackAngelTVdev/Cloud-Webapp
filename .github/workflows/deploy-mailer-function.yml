@@ -1,0 +1,98 @@
+# Déploiement de la Function App qui envoie les mails (dossier mailer/).
+#
+# Séparé de main_jdjp.yml (qui déploie l'App Service) pour deux raisons :
+#   - le mailer ne se redéploie que lorsqu'il change (paths) ;
+#   - un échec du mailer ne bloque pas la mise en production du site.
+#
+# Secrets GitHub requis :
+#   AZURE_FUNCTIONAPP_PUBLISH_PROFILE  profil de publication de la Function App
+#
+# Les identifiants SMTP (SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USERNAME,
+# SMTP_PASSWORD, MAIL_FROM) sont des App Settings de la Function App Azure,
+# PAS des secrets GitHub : ils ne transitent jamais par le dépôt.
+#
+# Côté App Service, deux variables pointent vers cette fonction :
+#   MAIL_FUNCTION_URL=https://<nom-fonction>.azurewebsites.net/api/send-mail
+#   MAIL_FUNCTION_KEY=<clé de fonction>
+
+name: Deploy mailer Function App
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'mailer/**'
+      - '.github/workflows/deploy-mailer-function.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Groupe distinct de celui de main_jdjp.yml :
+# deux publications ne doivent jamais se chevaucher sur la même Function App,
+# mais un déploiement du site ne doit pas annuler celui du mailer (et inversement).
+concurrency:
+  group: deploy-jdjp-mailer
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '22'
+  FUNCTION_APP_NAME: 'jdjp-mailer'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://jdjp-mailer.azurewebsites.net/api/send-mail
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js version
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install dependencies
+        working-directory: mailer
+        run: npm ci --no-audit --no-fund
+
+      - name: Syntax check
+        working-directory: mailer
+        run: npm run check
+
+      # Le zip contient node_modules : la construction Oryx côté Azure est
+      # désactivée pour que l'artefact déployé soit exactement celui testé ici.
+      - name: Deploy to Azure Functions
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ env.FUNCTION_APP_NAME }}
+          package: mailer
+          publish-profile: ${{ secrets.AZURE_FUNCTIONAPP_PUBLISH_PROFILE }}
+          scm-do-build-during-deployment: false
+          enable-oryx-build: false
+
+      # Vérifie que la fonction répond (400 sans corps = route présente et
+      # protégée par la clé ; 404 = route absente). Ne fait pas échouer le
+      # déploiement : le mail n'est pas critique pour le fonctionnement du site.
+      - name: Smoke test
+        continue-on-error: true
+        shell: bash
+        env:
+          MAIL_FUNCTION_URL: ${{ secrets.MAIL_FUNCTION_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MAIL_FUNCTION_URL:-}" ]; then
+            echo "::warning::Secret MAIL_FUNCTION_URL absent : test de fumée ignoré."
+            exit 0
+          fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+            -H 'content-type: application/json' -d '{}' "$MAIL_FUNCTION_URL")
+          echo "Réponse HTTP du mailer : $code"
+          if [ "$code" = "404" ]; then
+            echo "::error::Route /api/send-mail introuvable sur la Function App."
+            exit 1
+          fi

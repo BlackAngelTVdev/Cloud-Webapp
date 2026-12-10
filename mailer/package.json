@@ -1,0 +1,19 @@
+{
+  "name": "jdjp-mailer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Function App Azure : relais SMTP serverless pour Je donne ou je prête",
+  "type": "module",
+  "main": "src/functions/send-mail.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "func start",
+    "check": "node --check src/functions/send-mail.js"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.7.2",
+    "nodemailer": "^7.0.5"
+  }
+}
