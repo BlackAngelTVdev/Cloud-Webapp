@@ -14,6 +14,9 @@
 11. [Conclusion](#11-conclusion)
     - 11.1 [Conclusion du projet](#111-conclusion-du-projet)
     - 11.2 [Conclusion personnel](#112-conclusion-personnel)
+12. [Preuves de fonctionnement](#12-preuves-de-fonctionnement)
+    - 12.1 [Connexion](#121-connexion)
+    - 12.2 [Utilisation de l'application](#122-utilisation-de-lapplication)
 
 ## 1. Introduction
 Je donne, je prête est une application web qui permet aux professeur de l'ETML de donner ou de prêter des objets : publier un objet, le rechercher, le réserver, et recevoir un e-mail rédigé depuis notre site de la pars de la personne intérésé par l'objet comme explique le schéma [suivant](#6-schéma-détaillé-de-lapp). Le cahier des charges demandait de migrer cette application, jusqu'ici hébergée sur les serveurs de M. Schaffter, Vers une offre PaaS d'Azure. L'objectif était donc double : rendre l'application accessible sur Azure App Service avec un déploiement automatisé par GitHub Actions, et apprendre de manière pratique à utiliser la plateforme.La migration est aujourd'hui terminée : l'application est en ligne à l'adresse [suivante](https://jdjp-dtbmafa8exava5aj.switzerlandnorth-01.azurewebsites.net/choix-login) et chaque push sur  main  déclenche un nouveau déploiement. Ce rapport présente les problèmes rencontrés et leurs solutions, les connaissances acquises, la répartition du travail, la configuration de l'application et son fonctionnement
@@ -286,6 +289,8 @@ Ce déploiement est séparé de celui du site. Un problème sur la fonction ne b
 
 ## 10. IA
 
+prompte utiliser pour corriger le mailer
+
 ```
 Context :
 Projet AdonisJS Je donne ou je prête. Le module @adonisjs/mail est
@@ -331,3 +336,47 @@ le prjet étais intérésant cepandant, AZURE c'est long mais au moins sa foncti
 Le projet m'a beaucoup plu même si le début avec le schéma MSAL m'avait un peu frustré et que j'ai eu des problèmes assez spéciaux. J'ai apprécié découvrir le fonctionnement de MSAL que j'utilisais indirectement avec le jdjp qui est en ligne actuellement. De plus, le fait de faire le projet à 2 permet d'aller plus loin dans le projet et en même temps de s'habituer à travailler en équipe. Pour finir, je dirais que j'ai été content de travailler sur ce projet même si des points du CdC concernant le rapport n'étaient pas clairs.
 
 **Damien Rochat** :
+
+## 12. Preuves de fonctionnement
+
+Ces captures sont prises sur l'application lancée en sur azure avec les données de test. Elles montrent les écrans principaux. 
+
+### 12.1 Connexion
+
+**Choix de la connexion** : compte Eduvaud (Microsoft) ou compte externe.
+
+![Choix de la connexion](Doc/preuves/01-choix-login.png)
+
+**Formulaire de connexion externe** :
+
+![Formulaire de connexion](Doc/preuves/02-login.png)
+
+**Redirection vers Microsoft Entra ID (MSAL)** :
+
+![Connexion Microsoft Entra ID](Doc/preuves/09-msal.png)
+
+### 12.2 Utilisation de l'application
+
+**Accueil avec les objets à donner ou prêter** :
+
+![Accueil](Doc/preuves/03-home.png)
+
+**Fiche d'un objet avec son image** :
+
+![Fiche de l'objet](Doc/preuves/04-detail.png)
+
+**Formulaire d'ajout d'un objet** :
+
+![Ajout d'un objet](Doc/preuves/05-nouvel-objet.png)
+
+**Page de recherche** :
+
+![Recherche](Doc/preuves/06-recherche.png)
+
+**Page du compte** :
+
+![Compte](Doc/preuves/07-compte.png)
+
+**Tableau de bord d'administration** :
+
+![Administration](Doc/preuves/08-admin.png)
