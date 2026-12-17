@@ -1,20 +1,86 @@
 # Cloud-Webapp
 
 ## Table des matière
-1. [Introduction](#introduction)
-2. [Problème](#problème)
-3. [Connaissances acquises](#connaissances-acquises)
-4. [Répartition des tâches](#répartition-des-tâches)
-5. [Explication du fichier .env](#explication-du-fichier-env)
-6. [Schéma détaillé de l'app](#schéma-détaillé-de-lapp)
-7. [Conclusion](#conclusion)
-    - 7.1 [Conclusion du projet](#conclusion-du-projet)
-    - 7.2 [Conclusion personnel](#conclusion-personnel)
+1. [Introduction](#1-introduction)
+2. [Base de donnée](#2-base-de-donnée)
+3. [Problème](#3-problème)
+4. [Connaissances acquises](#4-connaissances-acquises)
+5. [Répartition des tâches](#5-répartition-des-tâches)
+6. [Explication du fichier .env](#6-explication-du-fichier-env)
+7. [Schéma détaillé de l'app](#7-schéma-détaillé-de-lapp)
+8. [Conclusion](#8-conclusion)
+    - 8.1 [Conclusion du projet](#81-conclusion-du-projet)
+    - 8.2 [Conclusion personnel](#82-conclusion-personnel)
 
 ## 1. Introduction
 Je donne, je prête est une application web qui permet aux professeur de l'ETML de donner ou de prêter des objets : publier un objet, le rechercher, le réserver, et recevoir un e-mail rédigé depuis notre site de la pars de la personne intérésé par l'objet comme explique le schéma [suivant](#6-schéma-détaillé-de-lapp). Le cahier des charges demandait de migrer cette application, jusqu'ici hébergée sur les serveurs de M. Schaffter, Vers une offre PaaS d'Azure. L'objectif était donc double : rendre l'application accessible sur Azure App Service avec un déploiement automatisé par GitHub Actions, et apprendre de manière pratique à utiliser la plateforme.La migration est aujourd'hui terminée : l'application est en ligne à l'adresse [suivante](https://jdjp-dtbmafa8exava5aj.switzerlandnorth-01.azurewebsites.net/choix-login) et chaque push sur  main  déclenche un nouveau déploiement. Ce rapport présente les problèmes rencontrés et leurs solutions, les connaissances acquises, la répartition du travail, la configuration de l'application et son fonctionnement
+## 2. Base de donnée
+Pour se projet nous utilisons SQLite pour enregistré les utilisateurs et les objets publier. La DB est stocké dans un seul fichier SQLite (`tmp/` en local, `home/data/` sur Azure). Voici le MCD des tables pour les fonctions principal :
 
-## 2. Problème
+```mermaid
+erDiagram
+    USERS ||--o{ DONATION_OBJECTS : "met en ligne"
+    USERS |o--o{ DONATION_OBJECTS : "reserve"
+    USERS ||--o{ CHERCHE_OBJECTS : "recherche"
+    USERS |o--o{ CHERCHE_OBJECTS : "propose"
+
+    USERS {
+        int id PK
+        string username UK "unique"
+        string email UK "nullable"
+        string password
+        boolean extainre
+        boolean isadmin
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    DONATION_OBJECTS {
+        int id PK
+        int user_id FK "createur, ON DELETE CASCADE"
+        int reserved_by FK "reserveur, nullable"
+        string name "nullable"
+        string description "nullable"
+        boolean type "true = pret, false = don"
+        boolean as_referent
+        timestamp available_from "nullable"
+        timestamp available_until "nullable"
+        int status "defaut 1"
+        string categorie "defaut aucune"
+        string image_path "nullable"
+        boolean urgent
+        boolean is_deleted "defaut false"
+        timestamp deleted_at "nullable"
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    CHERCHE_OBJECTS {
+        int id PK
+        int user_id FK "demandeur, ON DELETE CASCADE"
+        int gifted_by FK "donateur proposant, SET NULL, nullable"
+        string name "nullable"
+        string description "nullable"
+        int status "defaut 1"
+        string categorie "defaut aucune"
+        string image_path "nullable"
+        boolean urgent
+        boolean as_referent
+        boolean is_deleted "defaut false"
+        timestamp deleted_at "nullable"
+        timestamp needed_from "nullable"
+        timestamp needed_until "nullable"
+        timestamp created_at
+        timestamp updated_at
+    }
+
+```
+
+Relations :
+- Un utilisateur peut publier plusieurs objets à donner/prêter (`donation_objects.user_id`) et en réserver plusieurs (`donation_objects.reserved_by`).
+- Un utilisateur peut chercher plusieurs objets (`cherche_objects.user_id`) et proposer un don pour plusieurs recherches (`cherche_objects.gifted_by`).
+
+## 3. Problème
 **Automatisation du start** : le champ de notification est noté comme non obligatoire, mais bloque la création sans nous en notifier.  
 Solution : j'ai mis le motif.
 
@@ -38,7 +104,7 @@ solution : redirection abandonnée
 
 **connection Azure** : le 10.12.2026 Azure prend son temps, on a essayé de faire tourner le conteneur principal avec le serveurless pendant plus d'une heure sans succès  
 solution : attendre car on ne peut rien faire, le problème vient de Azure et les logs ne fonctionnent pas
-## 3. Connaissances acquises
+## 4. Connaissances acquises
 **MSAL** :  
 On a découvert le fonctionnement de la connexion avec ENTRA ID
 
@@ -58,12 +124,12 @@ Sécu : permet de blinder les projets
 **déploiement Azure** :  
 on a appris à déployer notre app sur un Paas d'Azure avec les GitHub Actions
 
-## 4. Répartition des tâches
+## 5. Répartition des tâches
 déploiement : Mr. Rochat  
 MSAL : Mr. Rochat / Mr. Ruberti  
 Rapport : Mr. Ruberti
 
-## 5. Explication du fichier .env
+## 6. Explication du fichier .env
 ### Application
 ```sh
 # ------------------------------------------------------------------
@@ -109,7 +175,7 @@ SMTP_USERNAME= # Nom de l'utilisateur dans le serveur SMTP
 SMTP_PASSWORD= # Mot de passe de l'utilisateur dans le serveur SMTP 
 SMTP_SECURE= # false = envoie le message en brut / true = envoie le message chiffré
 ```
-## 6. Schéma détaillé de l'app
+## 7. Schéma détaillé de l'app
 ```mermaid
 sequenceDiagram
     autonumber
@@ -133,8 +199,10 @@ sequenceDiagram
     deactivate shop
 
 ```
-## 7. Conclusion
-### 7.1 Conclusion du projet
-### 7.2 Conclusion personnel
-**Gianmarco Ruberti** :
+## 8. Conclusion
+### 8.1 Conclusion du projet
+### 8.2 Conclusion personnel
+**Gianmarco Ruberti** :  
+Le projet m'a beaucoup plu même si le début avec le schéma MSAL m'avait un peu frustré et que j'ai eu des problèmes assez spéciaux. J'ai apprécié découvrir le fonctionnement de MSAL que j'utilisais indirectement avec le jdjp qui est en ligne actuellement. De plus, le fait de faire le projet à 2 permet d'aller plus loin dans le projet et en même temps de s'habituer à travailler en équipe. Pour finir, je dirais que j'ai été content de travailler sur ce projet même si des points du CdC concernant le rapport n'étaient pas clairs.
+
 **Damien Rochat** :
