@@ -335,7 +335,8 @@ le prjet étais intérésant cepandant, AZURE c'est long mais au moins sa foncti
 **Gianmarco Ruberti** :  
 Le projet m'a beaucoup plu même si le début avec le schéma MSAL m'avait un peu frustré et que j'ai eu des problèmes assez spéciaux. J'ai apprécié découvrir le fonctionnement de MSAL que j'utilisais indirectement avec le jdjp qui est en ligne actuellement. De plus, le fait de faire le projet à 2 permet d'aller plus loin dans le projet et en même temps de s'habituer à travailler en équipe. Pour finir, je dirais que j'ai été content de travailler sur ce projet même si des points du CdC concernant le rapport n'étaient pas clairs.
 
-**Damien Rochat** :
+**Damien Rochat** :  
+Ce projet m'a beaucoup plu. Il m'a permis d'apprendre énormément sur les GitHub Actions et le déploiement. La partie Azure m'était déjà en partie connue grâce au module suivi au trimestre précédent. J'ai toutefois approfondi le déploiement automatisé et la gestion des secrets. J'ai également découvert l'outil de terminal PowerShell intégré à Azure. Cette fonctionnalité est vraiment pratique et plus simple à utiliser que certaines interfaces.
 
 ## 12. Preuves de fonctionnement
 
