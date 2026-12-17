@@ -288,8 +288,10 @@ Le déploiement est automatique avec GitHub Actions. Quand le dossier de la fonc
 Ce déploiement est séparé de celui du site. Un problème sur la fonction ne bloque donc pas la mise en ligne du site. La création des ressources Azure se fait en une seule fois avec le script fourni dans le dossier `mailer`.
 
 ## 10. IA
+L'ia a été utilise pour le débug et la compreentihon des workflow complexe de azure. un modél est passer pour corriger les faute d'ortographe (partie de Damien Rochat) dans le rapport.
 
-prompte utiliser pour corriger le mailer
+
+Prompt utiliser pour corriger le mailer
 
 ```
 Context :
